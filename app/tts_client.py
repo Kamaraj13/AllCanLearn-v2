@@ -1,4 +1,4 @@
-# tts_client.py
+# tts_client.py - Browser-compatible TTS with MP3 output
 
 import subprocess
 import os
@@ -11,20 +11,20 @@ VOICE_MAP_MACOS = {
     "American": "Alex",
     "British": "Daniel",
     "Australian": "Karen",
-    "Spanish": "Monica",        # Spanish accent
-    "Arabian": "Majed",         # Arabic accent (female alternative: Maged)
-    "Mexican": "Juan",          # Mexican Spanish accent
+    "Spanish": "Monica",
+    "Arabian": "Majed",
+    "Mexican": "Juan",
     "default": "Alex",
 }
 
 VOICE_MAP_LINUX = {
-    "Indian English": "en-in",  # Indian English
-    "American": "en-us",         # US English
-    "British": "en-gb",          # British English
-    "Australian": "en-au",       # Australian English
-    "Spanish": "es",             # Spanish
-    "Arabian": "ar",             # Arabic
-    "Mexican": "es-mx",          # Mexican Spanish
+    "Indian English": "en-in",
+    "American": "en-us",
+    "British": "en-gb",
+    "Australian": "en-au",
+    "Spanish": "es",
+    "Arabian": "ar",
+    "Mexican": "es-mx",
     "default": "en-us",
 }
 
@@ -39,33 +39,47 @@ def resolve_voice(accent):
         return VOICE_MAP_LINUX.get(accent, VOICE_MAP_LINUX["default"])
 
 async def speak_text(text, accent, folder="tts_output"):
-    """Generate speech audio file using platform-appropriate TTS"""
+    """Generate speech audio file as MP3 for browser compatibility"""
     os.makedirs(folder, exist_ok=True)
     
     timestamp = int(time.time() * 1000)
+    temp_filename = f"{timestamp}_temp.wav"
+    temp_filepath = os.path.join(folder, temp_filename)
+    final_filename = f"{timestamp}.mp3"
+    final_filepath = os.path.join(folder, final_filename)
     
-    if is_macos():
-        # macOS: use native 'say' command with AIFF format (for local testing only)
-        filename = f"{timestamp}.aiff"
-        filepath = os.path.join(folder, filename)
-        voice = resolve_voice(accent)
-        subprocess.run(["say", "-v", voice, text, "-o", filepath], check=True)
-    else:
-        # Linux: use espeak-ng with improved quality settings
-        filename = f"{timestamp}.wav"
-        filepath = os.path.join(folder, filename)
-        voice = resolve_voice(accent)
+    try:
+        if is_macos():
+            # macOS: use native 'say' command → convert to MP3
+            voice = resolve_voice(accent)
+            subprocess.run(["say", "-v", voice, text, "-o", temp_filepath], check=True)
+        else:
+            # Linux: use espeak-ng with quality settings
+            voice = resolve_voice(accent)
+            subprocess.run(
+                ["espeak-ng", "-v", voice, "-s", "100", "-p", "50", "-a", "200", "-g", "15", "-w", temp_filepath, text],
+                check=True,
+                capture_output=True
+            )
         
-        # espeak-ng with quality improvements for clarity:
-        # -s: speed 100 (very slow for crystal clear speech, default is 175)
-        # -p: pitch 50 (natural tone)
-        # -a: amplitude 200 (very loud and clear, boost from 100 default)
-        # -g: word gap 15ms (increase pause between words for clarity)
+        # Convert to MP3 using ffmpeg (works on both Mac and Linux)
         subprocess.run(
-            ["espeak-ng", "-v", voice, "-s", "100", "-p", "50", "-a", "200", "-g", "15", "-w", filepath, text],
+            ["ffmpeg", "-i", temp_filepath, "-acodec", "libmp3lame", "-b:a", "128k", "-ar", "44100", final_filepath, "-y"],
             check=True,
             capture_output=True
         )
-    
-    # Return just filename for storage - path construction happens at higher level
-    return filename
+        
+        # Remove temporary WAV file
+        if os.path.exists(temp_filepath):
+            os.remove(temp_filepath)
+            
+        return final_filename
+        
+    except Exception as e:
+        print(f"TTS Error: {e}")
+        # Cleanup on error
+        if os.path.exists(temp_filepath):
+            os.remove(temp_filepath)
+        if os.path.exists(final_filepath):
+            os.remove(final_filepath)
+        raise
