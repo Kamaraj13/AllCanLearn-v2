@@ -1645,6 +1645,7 @@
 
     </style>
     <script src="/static/assets/sounds/sounds.js"></script>
+    <script src="https://unpkg.com/wavesurfer.js@7"></script>
 </head>
 <body>
     <!-- Full-Page Animated Slideshow Background -->
@@ -1901,6 +1902,7 @@
                     <div class="header">
                         <h1>${episode.topic}</h1>
                         <p>${episode.timestamp ? new Date(parseInt(episode.id)).toLocaleString() : "Just now"}</p>
+                        <button onclick="downloadEpisode('${episode.id}')" class="download-btn" style="margin-top: 16px;">📥 Download Episode</button>
                     </div>
                     ${(episode.turns || []).map((turn, idx) => `
                         <div class="card">
@@ -2069,7 +2071,25 @@
         
         // Connect chat on page load
         connectChat();
-</script>
+
+        function downloadEpisode(episodeId) {
+            fetch('/api/episodes')
+                .then(r => r.json())
+                .then(data => {
+                    const ep = data.episodes.find(e => e.id === episodeId);
+                    if (!ep) { alert('Episode not found'); return; }
+                    
+                    const blob = new Blob([JSON.stringify(ep, null, 2)], {type: 'application/json'});
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'episode-' + ep.topic.replace(/[^a-z0-9]/gi, '-').toLowerCase() + '.json';
+                    a.click();
+                    URL.revokeObjectURL(url);
+                });
+        }
+
+    </script>
 
     <!-- ============= CHAT PANEL ============= -->
     <div class="chat-container" id="chatContainer">

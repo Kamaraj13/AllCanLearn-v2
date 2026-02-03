@@ -96,6 +96,17 @@ def get_episodes():
     return {"episodes": episodes}
 
 
+
+
+@app.get("/api/episodes/{episode_id}")
+def get_episode_details(episode_id: str):
+    """Get full episode with all turns and audio"""
+    from app.episodes import get_episode
+    episode = get_episode(episode_id)
+    if not episode:
+        raise HTTPException(status_code=404, detail="Episode not found")
+    return episode
+
 @app.get("/api/audio-files")
 def get_audio_files_list():
     """Get list of all audio files"""
